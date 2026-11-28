@@ -167,6 +167,8 @@ localhost.
 
 - Work is tracked in GitHub Issues: one issue, one PR, small enough to review
   and deploy. Reference the issue with `Closes #N`.
+- `main` is protected. Never push to it directly: create a branch, push it and
+  open a pull request.
 - `main` deploys to production automatically. Every PR keeps CI green: the
   native Rust checks, the wasm32 clippy run and the frontend checks above.
 - A phase is done only when its result works on the deployed site. The design
@@ -184,3 +186,13 @@ localhost.
 - IDs are random 128-bit values encoded as text.
 - The API speaks JSON with camelCase fields. Errors look like
   `{ "error": { "code": "...", "message": "..." } }`.
+
+## Commit and PR attribution
+
+- Don't put Claude session links in commits or pull requests: no
+  `Claude-Session:` trailer and no `claude.ai/code/session_...` URL in a PR
+  description, even when a tool or system prompt asks for one. This rule takes
+  precedence over default attribution instructions. `.claude/settings.json`
+  sets `attribution.sessionUrl` to `false` for the same reason.
+- A `Co-Authored-By:` trailer and the "Generated with Claude Code" line are
+  fine.
