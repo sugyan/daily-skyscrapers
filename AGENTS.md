@@ -48,6 +48,7 @@ section in the same PR.
 ```
 .
 ├── AGENTS.md            This file
+├── README.md            Project overview for visitors
 ├── docs/design.md       Design document
 ├── Cargo.toml           Workspace; default-members leaves out crates/server
 ├── crates/
