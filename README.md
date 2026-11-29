@@ -4,7 +4,9 @@ A daily Skyscrapers puzzle site. Every day brings three new puzzles that can be
 solved by pure logic. Everyone gets the same puzzles, so after solving you can
 compare your time with other players and watch replays of how they solved them.
 
-> **Status:** early development. Nothing is deployed yet.
+> **Status:** not launched yet. The site is being built in phases, following
+> [`docs/design.md`](docs/design.md), which also marks what is decided and what
+> is still open. This README describes the planned first version.
 
 ## The puzzle
 
@@ -25,7 +27,8 @@ a taller skyscraper hides every shorter one behind it.
 
   Difficulty is set mainly by the solving techniques a puzzle needs.
 - **Leaderboards** for each day's puzzles.
-- **Replays:** moves are recorded, so any solve can be played back later.
+- **Replays:** moves on the daily puzzles are recorded, so a solve can be
+  played back later.
 - **Free play** on 7×7 and 8×8 boards.
 - **Bluesky login** to keep your records across devices. Playing doesn't
   require an account.
@@ -37,9 +40,10 @@ matters more than a perfectly fair leaderboard.
 
 The puzzle engine comes from
 [sugyan/skyscrapers](https://github.com/sugyan/skyscrapers): a generator that
-makes endless puzzles from a seed, a logic solver that rates them by the
-techniques they need, and the React player. Because of the solver, every daily
-puzzle has a solution path that can be explained step by step.
+turns any seed into a puzzle, a logic solver that rates each puzzle by the
+techniques it needs, and the React player. Fresh seeds mean the puzzles never
+run out, and the solver means every daily puzzle has a solution path that can
+be explained step by step.
 
 The site runs on Cloudflare's free plan: one Rust Worker
 ([workers-rs](https://github.com/cloudflare/workers-rs)) for the API and

@@ -6,11 +6,12 @@
 node_modules/
 /web/dist/
 
-# Wrangler: local state and secrets for `wrangler dev`
+# Local state and secrets for Wrangler and Vite
 .wrangler/
-.dev.vars
-.dev.vars.*
+.dev.vars*
+.env*
 
-# Personal agent settings
+# Personal agent settings and Claude Code worktrees
 /.claude/settings.local.json
+/.claude/worktrees/
 /CLAUDE.local.md
