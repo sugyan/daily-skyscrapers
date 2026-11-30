@@ -49,6 +49,7 @@ section in the same PR.
 .
 ├── AGENTS.md            This file
 ├── README.md            Project overview for visitors
+├── LICENSE              MIT
 ├── docs/design.md       Design document
 ├── Cargo.toml           Workspace; default-members leaves out crates/server
 ├── crates/
@@ -82,10 +83,11 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-The Worker crate only builds for wasm32. workers-rs futures are not `Send`, so
-a native build fails. Check it on its own target:
+The Worker crate targets wasm32 only, so the default members leave it out.
+Check it on its own target:
 
 ```bash
+rustup target add wasm32-unknown-unknown   # once
 cargo clippy -p daily-server --target wasm32-unknown-unknown -- -D warnings
 ```
 

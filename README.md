@@ -57,3 +57,7 @@ generated ahead of time in GitHub Actions.
   the phase plan.
 - [`AGENTS.md`](AGENTS.md): repository layout, commands and conventions for
   contributors, human or agent.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

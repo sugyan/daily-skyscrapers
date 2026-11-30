@@ -1,0 +1,9 @@
+name = "daily-skyscrapers"
+main = "crates/server/build/index.js"
+compatibility_date = "2026-11-27"
+
+[build]
+command = "cargo install -q \"worker-build@^0.9\" && worker-build --release crates/server"
+# The default, ./src, doesn't exist at the root. Watch the sources only: the
+# build writes into crates/server/build/, which must not trigger a rebuild.
+watch_dir = ["crates/core/src", "crates/server/src"]
