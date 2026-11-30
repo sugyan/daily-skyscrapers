@@ -17,10 +17,3 @@ publish = false
 [workspace.dependencies]
 serde_json = "1"
 worker = "0.9"
-
-# sugyan/skyscrapers is not on crates.io. Bump the three entries together, and
-# build the browser's generator WebAssembly from the same rev, so daily-gen and
-# the browser use the same generator and solver.
-skyscrapers-core = { git = "https://github.com/sugyan/skyscrapers", rev = "90c22c99fe3684ed8e15f4e0e779c71288a2d0b2" }
-skyscrapers-generator = { git = "https://github.com/sugyan/skyscrapers", rev = "90c22c99fe3684ed8e15f4e0e779c71288a2d0b2" }
-skyscrapers-solver = { git = "https://github.com/sugyan/skyscrapers", rev = "90c22c99fe3684ed8e15f4e0e779c71288a2d0b2" }
