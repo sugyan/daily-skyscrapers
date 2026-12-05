@@ -1,18 +1,23 @@
 # Daily Skyscrapers — Design
 
-Draft as of 2026-11-28.
+Draft as of 2026-11-28. Updated on 2026-12-05, when the owner widened the
+scope from Skyscrapers to a daily logic puzzle site with Skyscrapers as its
+first genre.
 
 Labels used below:
 
 - **Decided:** fixed by the project brief. Change only with the owner's agreement.
 - **Proposed:** this document's recommendation. An issue or PR may change it;
   update this document when it does.
-- **Open:** to be decided in the phase named next to it.
+- **Open:** to be decided later, usually in the phase named next to it.
+  Section 13 lists when to decide each one.
 
 ## 1. Summary
 
-Daily Skyscrapers serves three Skyscrapers puzzles a day, the same for every
-player, and lets players compare times and watch replays.
+Daily Skyscrapers (a working title; section 13) is a daily logic puzzle site.
+Every player gets the same puzzles each day, then compares times and watches
+replays. Skyscrapers is the first genre, with three puzzles a day, one per
+tier. Other genres may be added later (section 2).
 
 Everything runs on Cloudflare's free plan. One Rust Worker handles the API and
 Bluesky login (through atrium-oauth), D1 stores all data, and the React
@@ -25,10 +30,13 @@ solves puzzles. In the browser, the existing skyscrapers player and solver
 
 **Decided**
 
-- Skyscrapers only. Future growth comes from variant rules (special cells,
-  non-square boards), not from other puzzle types.
-- Three daily puzzles. For a given date and tier, every player gets the same
-  puzzle. Difficulty comes mainly from the techniques a puzzle needs:
+- Skyscrapers is the first genre. Other puzzle genres may be added later;
+  which ones, and when, is Open (section 13). Skyscrapers itself may also grow
+  through variant rules (special cells, non-square boards). (Changed on
+  2026-12-05; until then the plan was Skyscrapers only.)
+- Three daily Skyscrapers puzzles, one per tier. For a given date, genre and
+  tier, every player gets the same puzzle. Difficulty comes mainly from the
+  techniques a puzzle needs:
 
   | Tier         | Board | Solver difficulty |
   | ------------ | ----- | ----------------- |
@@ -36,7 +44,7 @@ solves puzzles. In the browser, the existing skyscrapers player and solver
   | intermediate | 5×5   | Hard              |
   | advanced     | 6×6   | Expert            |
 
-- Free play for 7×7 and 8×8.
+- Skyscrapers free play for 7×7 and 8×8.
 - Players can see other players' times.
 - Moves are recorded so a solve can be replayed later.
 - Anti-cheat is minimal. Some cheating is acceptable; growing the number of
@@ -44,8 +52,19 @@ solves puzzles. In the browser, the existing skyscrapers player and solver
 - Not in v1: play-data analysis and variant rules. Move logs are still stored
   from day one, because replays need them and future analysis can reuse them.
 
-**Not in v1** (Proposed): friends and groups, ratings, native apps, and a
-second UI language.
+**Proposed**
+
+- Every daily puzzle and every play belongs to a genre, named by a genre id
+  (section 3): `skyscrapers` in v1. From the first migration that creates
+  `daily_puzzles`, the genre is part of a daily puzzle's key in D1
+  (`date, genre, tier`). It is also part of every API request and response
+  that names a puzzle, and of page URLs. Adding it later would mean rebuilding
+  tables and changing links that have already been shared. Nothing else is
+  made generic until work on a second genre starts: no plugin system, genre
+  trait or registry.
+
+**Not in v1** (Proposed): a second puzzle genre, friends and groups, ratings,
+native apps, and a second UI language.
 
 ## 3. Architecture
 
@@ -76,12 +95,28 @@ Routing (Proposed): `wrangler.toml` serves `web/dist` with
 `run_worker_first = ["/api/*", "/oauth/*"]`. Every other path is a static
 asset. Static asset requests are free, unlimited and never invoke the Worker.
 
+Genres (Proposed): a genre id is the genre's generic name as a lowercase slug
+(`[a-z0-9-]+`), never a product or brand name. It is permanent once it appears
+in a stored row or a URL; the genre's display name is UI text and can change.
+v1 has one genre, `skyscrapers`. All genres share one origin, one Worker, one
+D1 database, one session cookie and one OAuth client: a genre is a value in
+the data and a segment in URLs, never a subdomain or a separate deployment.
+
+Page URLs (Proposed): pages that belong to a genre live under its id, for
+example `/skyscrapers` for today's Skyscrapers puzzles and
+`/skyscrapers/{date}` for a past day, so links shared in v1 keep working after
+a second genre arrives. The single-page-application fallback already serves
+these pages, so they need no Worker route. `/` is the site's front page; in v1
+it can simply show today's Skyscrapers puzzles. A genre id must not equal
+another top-level path, such as `api`, `oauth` or `assets`.
+
 ## 4. Identity and sessions
 
 ### 4.1 Session cookie (Proposed)
 
 Every visitor gets an anonymous user id (`uid`, 128-bit random) without signing
-up. All session state lives in one signed cookie, `ds_session`:
+up. All session state lives in one signed cookie, `session`, shared by every
+genre:
 
 - Payload: `{ "v": 1, "uid": "…", "did": "did:plc:…" | null, "iat": <ms>, "exp": <ms> }`
 - Value: `base64url(payload) + "." + base64url(HMAC-SHA256(SESSION_SECRET, base64url(payload)))`
@@ -154,8 +189,8 @@ Endpoints:
 - The cookie's user has no DID and the DID is new: attach the DID to this user.
 - The DID already belongs to another user (the player logged in on another
   device): switch the cookie to that user. Move the anonymous user's plays to
-  it where that user has no play for the same date and tier, and drop the
-  rest. The move can wait for Phase 3, when plays exist.
+  it where that user has no play for the same date, genre and tier, and drop
+  the rest. The move can wait for Phase 3, when plays exist.
 - The cookie's user already has a different DID: treat it as logout plus
   login.
 - `users.handle` is refreshed from the DID document at every login.
@@ -174,10 +209,15 @@ scopes then.
 
 ### 5.1 Tiers
 
-**Decided:** tier sizes and difficulty bands (section 2).
+**Decided:** Skyscrapers' tier sizes and difficulty bands (section 2).
 
-**Proposed:** tier settings live in `crates/gen/tiers.toml`: size, allowed
-difficulties, and selection filters.
+**Proposed:** tiers belong to a genre. Each genre lists its own, and a tier id
+means something only within its genre (Skyscrapers: `beginner`,
+`intermediate`, `advanced`). A genre with a single daily puzzle still names
+one tier. Tier settings live in `crates/gen/tiers.toml`, one TOML table per
+genre and tier (`[skyscrapers.beginner]`): size, allowed difficulties and
+selection filters. daily-gen generates puzzles only for the genre and tier
+pairs listed there; the database does not list them (section 7).
 
 **Open, Phase 2:**
 
@@ -190,7 +230,8 @@ difficulties, and selection filters.
 ### 5.2 Generation (Proposed)
 
 - A scheduled GitHub Actions workflow runs `daily-gen` once a day. It makes
-  sure puzzles exist for the next 7 days and never changes existing rows.
+  sure puzzles exist for each of the next 7 days, starting tomorrow, and never
+  changes existing rows.
 - Each seed comes from the OS random number generator. The puzzle is
   `generate(ChaCha20Rng::seed_from_u64(seed), params)`, the same call the
   browser's `generate_puzzle` makes. A stored seed therefore reproduces its
@@ -202,16 +243,16 @@ difficulties, and selection filters.
   not upload them as artifacts. Puzzles sit in D1 before their date; only the
   API's date check hides them.
 - The stored puzzle is canonical. Generator changes never alter past or
-  scheduled puzzles. `generator_rev` records the skyscrapers commit that made
-  each one.
+  scheduled puzzles. `generator_rev` records the engine commit that made each
+  one (for Skyscrapers, a sugyan/skyscrapers commit).
 
 Why not elsewhere:
 
 - In the Worker: generating a 6×6 Expert puzzle would exceed the 10 ms CPU
   limit.
 - In the browser, from a seed the server derives (for example
-  `HMAC(secret, date + tier)`): the server could not store or verify the
-  puzzle, and every player would pay the generation time.
+  `HMAC(secret, date + genre + tier)`): the server could not store or verify
+  the puzzle, and every player would pay the generation time.
 
 ### 5.3 Day boundary
 
@@ -224,6 +265,12 @@ for players elsewhere.
 ### 5.4 Serving (Proposed)
 
 - `GET /api/daily/{date}` returns 404 when `date` is after today.
+- `GET /api/daily` and `GET /api/daily/{date}` return
+  `{ date, puzzles: [{ genre, tier, n, difficulty, puzzle, solution }, …] }`.
+  `puzzles` is a list, so another genre only adds entries. daily-gen writes
+  only future dates (5.2), so all of a date's puzzles, a new genre's included,
+  are stored before the date begins, and a cached response never misses a
+  puzzle.
 - The response includes the solution, because `<Player>` needs it for checks
   and for detecting completion. Reading it from the network response is a
   known cheat that the anti-cheat policy accepts.
@@ -243,13 +290,16 @@ for players elsewhere.
   time, plus events outside the reducer: hint requested, `hide`, `show`. This
   needs new hooks in `skyscrapers-player` (section 10).
 - `POST /api/plays` body:
-  `{ date, tier, timeMs, hintsUsed, checksUsed, finalBoard, log }`.
+  `{ date, genre, tier, timeMs, hintsUsed, checksUsed, finalBoard, log }`.
 - Server checks. They are cheap and intentionally minimal:
-  - The puzzle exists and its date is not in the future.
-  - `finalBoard` equals the stored solution.
-  - `timeMs` is at least a floor per board size.
+  - The puzzle (date, genre, tier) exists and its date is not in the future.
+  - `finalBoard` equals the stored solution. The frontend sends it in the
+    stored solution's JSON shape (for Skyscrapers, `{ n, cells }`), and the
+    Worker compares the two as parsed JSON values, so it needs no code per
+    genre. This works only if each genre's solution has a single JSON form.
+  - `timeMs` is at least a floor per genre and board size.
   - `log` is at most 64 KB.
-  - One play per user, date and tier; the first completion wins.
+  - One play per user, date, genre and tier; the first completion wins.
   - `official = 1` only when the play is submitted on the puzzle's date. Later
     plays (archive) are kept but not ranked.
 - Possible later addition: the puzzle response carries a signed start token,
@@ -273,27 +323,32 @@ for players elsewhere.
 ### 6.3 Leaderboard (Proposed)
 
 - Top N reads the ranking index:
-  `SELECT … FROM plays WHERE date = ? AND tier = ? AND official = 1 ORDER BY time_ms LIMIT 50`.
+  `SELECT … FROM plays WHERE date = ? AND genre = ? AND tier = ? AND official = 1 ORDER BY time_ms LIMIT 50`.
 - Public data (top N, the time distribution) and per-player data (my rank) are
   separate endpoints, so the public responses can be cached.
 - Rank and percentile come from `COUNT(*)` range queries, which read as many
   rows as they count. That is fine for hundreds of players. At about 1,000
   players per tier, uncached rank checks alone would approach the free plan's
-  5M rows read per day. At that point, cache each date and tier's sorted
-  times for about a minute and compute ranks in the Worker by binary search.
+  5M rows read per day. At that point, cache each puzzle's sorted times for
+  about a minute and compute ranks in the Worker by binary search.
 - **Open, Phase 4:**
   - How times with hints or checks appear: marked, listed separately, or
     excluded.
-  - Whether the beginner tier shows times, or only completion and streaks.
+  - Whether Skyscrapers' beginner tier shows times, or only completion and
+    streaks.
   - Display names: Bluesky handle, nickname, or anonymous.
   - When other players' replays become visible: after you solve the puzzle,
     or the next day.
 
 ### 6.4 Streaks (Proposed)
 
-A streak counts consecutive days with at least one daily puzzle (any tier)
-completed on its own date. It is computed from the player's recent plays with a
-bounded `LIMIT`; there is no separate table.
+A streak counts consecutive days with at least one daily puzzle (any genre, any
+tier) completed on its own date. There is no separate table. The streak comes
+from the distinct dates of the player's official plays since a floor date, a
+fixed number of days before today, which caps the streak the site can show:
+`SELECT DISTINCT date FROM plays WHERE user_id = ? AND official = 1 AND date >= ? ORDER BY date DESC`.
+Unlike a `LIMIT`, the floor also bounds the rows read when a player has many
+archive plays.
 
 ## 7. Data model (D1)
 
@@ -326,31 +381,33 @@ CREATE TABLE oauth_sessions (
 
 CREATE TABLE daily_puzzles (
   date          TEXT NOT NULL,            -- YYYY-MM-DD in the site's day
-  tier          TEXT NOT NULL CHECK (tier IN ('beginner', 'intermediate', 'advanced')),
-  n             INTEGER NOT NULL,
-  difficulty    TEXT NOT NULL,            -- solver rating: easy | medium | hard | expert | master
-  seed          TEXT NOT NULL,            -- u64 as decimal text (does not fit SQLite's i64)
-  puzzle        TEXT NOT NULL,            -- JSON, same shape as generate_puzzle's `puzzle`
-  solution      TEXT NOT NULL,            -- JSON, same shape as generate_puzzle's `solution`
-  generator_rev TEXT NOT NULL,            -- sugyan/skyscrapers commit
+  genre         TEXT NOT NULL,            -- genre id (section 3); v1: 'skyscrapers'
+  tier          TEXT NOT NULL,            -- tier id within the genre (5.1)
+  n             INTEGER NOT NULL,         -- board size
+  difficulty    TEXT NOT NULL,            -- solver rating; skyscrapers: easy | medium | hard | expert | master
+  seed          TEXT NOT NULL,            -- skyscrapers: u64 as decimal text (does not fit SQLite's i64)
+  puzzle        TEXT NOT NULL,            -- JSON; skyscrapers: generate_puzzle's `puzzle`
+  solution      TEXT NOT NULL,            -- JSON; skyscrapers: generate_puzzle's `solution`
+  generator_rev TEXT NOT NULL,            -- engine commit; skyscrapers: sugyan/skyscrapers
   created_at    INTEGER NOT NULL,
-  PRIMARY KEY (date, tier)
+  PRIMARY KEY (date, genre, tier)
 );
 
 CREATE TABLE plays (
   id          TEXT PRIMARY KEY,
   user_id     TEXT NOT NULL REFERENCES users (id),
   date        TEXT NOT NULL,
+  genre       TEXT NOT NULL,
   tier        TEXT NOT NULL,
   time_ms     INTEGER NOT NULL,
   hints_used  INTEGER NOT NULL DEFAULT 0,
   checks_used INTEGER NOT NULL DEFAULT 0,
   official    INTEGER NOT NULL,           -- 1 = submitted on the puzzle's date (ranked)
   created_at  INTEGER NOT NULL,
-  UNIQUE (user_id, date, tier),           -- also serves history and streak queries
-  FOREIGN KEY (date, tier) REFERENCES daily_puzzles (date, tier)
+  UNIQUE (user_id, date, genre, tier),    -- also serves history and streak queries
+  FOREIGN KEY (date, genre, tier) REFERENCES daily_puzzles (date, genre, tier)
 );
-CREATE INDEX plays_ranking ON plays (date, tier, official, time_ms);
+CREATE INDEX plays_ranking ON plays (date, genre, tier, official, time_ms);
 
 -- Replay logs, kept apart so ranking queries never touch them.
 CREATE TABLE play_logs (
@@ -359,42 +416,60 @@ CREATE TABLE play_logs (
 );
 ```
 
-Puzzle JSON uses the same shape as the `PuzzleResult` that skyscrapers'
-`generate_puzzle` returns, so the frontend can reuse `convertPuzzleResult`
-from `skyscrapers-player`.
+`genre` and `tier` have no CHECK constraint, because D1 can change a CHECK
+only by rebuilding the table. daily-gen is the only writer of `daily_puzzles`
+and writes only the genre and tier pairs listed in `tiers.toml` (5.1); the
+foreign key from `plays` rejects any other pair. `genre` comes after `date` in
+the primary key of `daily_puzzles` and in the `UNIQUE` key of `plays`, so a
+day's puzzles are one range of the primary key, and a player's history and
+streak are still read from the `UNIQUE` index in date order.
+
+`puzzle` and `solution` hold JSON in the genre engine's own shape, and the
+row's `genre` says which. For Skyscrapers they are the `puzzle` and
+`solution` fields of the `PuzzleResult` that skyscrapers' `generate_puzzle`
+returns, so the frontend can rebuild a `PuzzleResult` from an API entry (5.4)
+and reuse `convertPuzzleResult` from `skyscrapers-player`.
+
+`n`, `difficulty`, `seed` and `generator_rev` describe a generated,
+solver-rated Skyscrapers puzzle. Whether a later genre fills them or needs
+other columns is settled when that genre is chosen (section 13).
 
 ## 8. HTTP API (Proposed)
 
-| Method and path                      | Cookie   | Purpose                                         | Phase |
-| ------------------------------------ | -------- | ----------------------------------------------- | ----- |
-| `GET /api/health`                    | –        | Liveness check                                  | 0     |
-| `GET /oauth/client-metadata.json`    | –        | OAuth client metadata                           | 1     |
-| `GET /oauth/jwks.json`               | –        | Public keys for `private_key_jwt`               | 1     |
-| `GET /oauth/login`                   | –        | Start login                                     | 1     |
-| `GET /oauth/callback`                | yes      | Finish login and link the DID                   | 1     |
-| `POST /oauth/logout`                 | yes      | Switch to a new anonymous identity              | 1     |
-| `GET /api/me`                        | yes      | `{ uid, did, handle, displayName }`             | 1     |
-| `GET /api/daily`                     | –        | Today's date and three puzzles                  | 2     |
-| `GET /api/daily/{date}`              | –        | A past date's puzzles; 404 for future dates     | 2     |
-| `POST /api/plays`                    | yes      | Submit a completed play                         | 3     |
-| `GET /api/me/plays`                  | yes      | My history and streak                           | 3     |
-| `GET /api/me/daily/{date}`           | yes      | My result for each tier on that date            | 3     |
-| `GET /api/leaderboard/{date}/{tier}` | –        | Top N and the time distribution                 | 4     |
-| `GET /api/me/rank/{date}/{tier}`     | yes      | My rank and percentile                          | 4     |
-| `GET /api/plays/{id}/replay`         | depends  | Replay log; visibility rule is Open (6.3)       | 4     |
+| Method and path                              | Cookie  | Purpose                                                                         | Phase |
+| -------------------------------------------- | ------- | ------------------------------------------------------------------------------- | ----- |
+| `GET /api/health`                            | –       | Liveness check                                                                  | 0     |
+| `GET /oauth/client-metadata.json`            | –       | OAuth client metadata                                                           | 1     |
+| `GET /oauth/jwks.json`                       | –       | Public keys for `private_key_jwt`                                               | 1     |
+| `GET /oauth/login`                           | –       | Start login                                                                     | 1     |
+| `GET /oauth/callback`                        | yes     | Finish login and link the DID                                                   | 1     |
+| `POST /oauth/logout`                         | yes     | Switch to a new anonymous identity                                              | 1     |
+| `GET /api/me`                                | yes     | `{ uid, did, handle, displayName }`                                             | 1     |
+| `GET /api/daily`                             | –       | Today's date and all of its puzzles, each with genre and tier (5.4)             | 2     |
+| `GET /api/daily/{date}`                      | –       | The same for a past date; 404 for future dates                                  | 2     |
+| `POST /api/plays`                            | yes     | Submit a completed play (6.1)                                                   | 3     |
+| `GET /api/me/plays`                          | yes     | My history and streak                                                           | 3     |
+| `GET /api/me/daily/{date}`                   | yes     | My result for each genre and tier on that date                                  | 3     |
+| `GET /api/leaderboard/{genre}/{date}/{tier}` | –       | Top N and the time distribution                                                 | 4     |
+| `GET /api/me/rank/{genre}/{date}/{tier}`     | yes     | My rank and percentile                                                          | 4     |
+| `GET /api/plays/{id}/replay`                 | depends | Replay log, with the play's genre, date and tier; visibility rule is Open (6.3) | 4     |
+
+Paths that name one puzzle put the genre first, as page URLs do (section 3).
+The replay response carries the play's genre, date and tier, which the replay
+page needs to load the puzzle.
 
 ## 9. Configuration (Proposed)
 
-| Name                      | Kind              | Purpose                                                        |
-| ------------------------- | ----------------- | -------------------------------------------------------------- |
-| `PUBLIC_URL`              | var               | Site origin, used for `client_id` and redirects                |
-| `OAUTH_CLIENT_MODE`       | var               | `confidential` when deployed, `loopback` for `wrangler dev`    |
-| `OAUTH_PRIVATE_JWK`       | secret            | ES256 private key as a JWK with `kid`                          |
-| `SESSION_SECRET`          | secret            | HMAC key for `ds_session`                                      |
-| `SESSION_SECRET_PREVIOUS` | secret (optional) | Previous key, accepted during rotation                         |
-| `DB`                      | D1 binding        | The database                                                   |
-| `ASSETS`                  | assets binding    | `web/dist`                                                     |
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets | Deploys, migrations and daily-gen                 |
+| Name                                            | Kind              | Purpose                                                               |
+| ----------------------------------------------- | ----------------- | --------------------------------------------------------------------- |
+| `PUBLIC_URL`                                    | var               | Site origin, used for `client_id` and redirects                       |
+| `OAUTH_CLIENT_MODE`                             | var               | `confidential` when deployed, `loopback` for `wrangler dev`           |
+| `OAUTH_PRIVATE_JWK`                             | secret            | ES256 private key as a JWK with `kid`                                 |
+| `SESSION_SECRET`                                | secret            | HMAC key for the `session` cookie                                     |
+| `SESSION_SECRET_PREVIOUS`                       | secret (optional) | Previous key, accepted during rotation                                |
+| `DB`                                            | D1 binding        | The database, `daily-puzzles`; code and commands use the binding name |
+| `ASSETS`                                        | assets binding    | `web/dist`                                                            |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub secrets    | Deploys, migrations and daily-gen                                     |
 
 ## 10. Upstream changes
 
@@ -410,16 +485,17 @@ from `skyscrapers-player`.
 
 ## 11. Platform limits and budget
 
-Free-plan limits, with estimates for 1,000 daily players who each solve three
-puzzles:
+Free-plan limits, with estimates for 1,000 daily players who each solve the
+three Skyscrapers puzzles. Each added genre adds plays, and most of these
+numbers grow with them:
 
-| Resource         | Free limit               | Estimate                                                                    |
-| ---------------- | ------------------------ | --------------------------------------------------------------------------- |
-| Worker requests  | 100,000 per day          | About 15,000 (around 15 API calls per player; static assets are free)       |
-| Worker CPU       | 10 ms per request        | Under 1 ms for typical calls; 3–5 ms per login step (to measure in Phase 1)  |
-| D1 rows written  | 100,000 per day          | About 20,000 (each play writes about six rows: the play, its index entries and its log) |
-| D1 rows read     | 5,000,000 per day        | Depends on rank queries; see 6.3                                            |
-| D1 storage       | 5 GB                     | Replay logs of 3–8 KB: roughly 10–25 MB per day                             |
+| Resource        | Free limit                             | Estimate                                                                                                        |
+| --------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Worker requests | 100,000 per day                        | About 15,000 (around 15 API calls per player; static assets are free)                                           |
+| Worker CPU      | 10 ms per request                      | Under 1 ms for typical calls; 3–5 ms per login step (to measure in Phase 1)                                     |
+| D1 rows written | 100,000 per day                        | About 20,000 (each play writes about six rows: the play, its index entries and its log)                         |
+| D1 rows read    | 5,000,000 per day                      | Depends on rank queries; see 6.3                                                                                |
+| D1 storage      | 500 MB per database (5 GB per account) | Replay logs of 3–8 KB: roughly 10–25 MB per day, enough to fill the database in about 3–7 weeks; see section 13 |
 
 Workers Paid ($5 a month) raises all of these. It is the first fallback if the
 free plan stops being enough.
@@ -430,21 +506,21 @@ Each phase ends with a deploy to `*.workers.dev` and a check on the live site.
 Login comes first because it is the least certain part. Daily puzzles work
 with anonymous ids, so phases 1 and 2 can swap if login gets stuck.
 
-| Phase                       | Done when                                                                                          | Decide first                               |
-| --------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| 0. Foundation               | The current web app (free play) is served by the Worker, `/api/health` responds, and a push to `main` deploys | —                              |
-| 1. Login                    | The owner logs in with Bluesky on the deployed site, and login CPU time stays under 10 ms           | Token retention (4.4)                      |
-| 2. Daily puzzles            | Every device gets the same three puzzles on the same day, and tomorrow's can't be fetched           | Day boundary (5.3), tier filters (5.1)     |
-| 3. Records                  | Plays and move logs are saved; history and streak show correctly over several days                 | Log codec (6.2), hidden-tab rule (6.1)     |
-| 4. Leaderboard and replays  | Another account's play appears in the leaderboard and its replay plays back                        | Open items in 6.3                          |
-| 5. Launch prep              | Share text, archive, solution walkthrough and custom domain are in place, so the site can be shared | Domain name                               |
+| Phase                      | Done when                                                                                                     | Decide first                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 0. Foundation              | The current web app (free play) is served by the Worker, `/api/health` responds, and a push to `main` deploys | —                                      |
+| 1. Login                   | The owner logs in with Bluesky on the deployed site, and login CPU time stays under 10 ms                     | Token retention (4.4)                  |
+| 2. Daily puzzles           | Every device gets the same three Skyscrapers puzzles on the same day, and tomorrow's can't be fetched         | Day boundary (5.3), tier filters (5.1) |
+| 3. Records                 | Plays and move logs are saved; history and streak show correctly over several days                            | Log codec (6.2), hidden-tab rule (6.1) |
+| 4. Leaderboard and replays | Another account's play appears in the leaderboard and its replay plays back                                   | Open items in 6.3                      |
+| 5. Launch prep             | Share text, archive, solution walkthrough and custom domain are in place, so the site can be shared           | Site name and domain (section 13)      |
 
 Phase 0 checklist:
 
 - Cargo workspace with `crates/core`, `crates/server` and `crates/gen`.
   `default-members` leaves out `crates/server`.
-- `wrangler.toml` with assets, the D1 binding and the build command, plus a
-  root `package.json` that pins wrangler.
+- `wrangler.toml` with assets, the D1 binding `DB` (database `daily-puzzles`)
+  and the build command, plus a root `package.json` that pins wrangler.
 - `web/` app that renders `<PuzzleApp>` with a `WasmEngine`, as
   skyscrapers-web does.
 - `scripts/build-engine-wasm.sh`: builds the generator WebAssembly with
@@ -453,26 +529,33 @@ Phase 0 checklist:
   and local development both use it.
 - An empty first migration.
 - CI for the native Rust checks, wasm32 clippy and the frontend checks.
-- Deploy workflow: on `main`, run `wrangler d1 migrations apply --remote`, then
-  `wrangler deploy`.
+- Deploy workflow: on `main`, run `wrangler d1 migrations apply DB --remote`,
+  then `wrangler deploy`.
 
 Work that runs alongside the phases: the upstream changes in section 10.
 
 ## 13. Open questions
 
-| Question                                                         | Decide in |
-| ---------------------------------------------------------------- | --------- |
-| Keep or discard Bluesky tokens (4.4)                             | Phase 1   |
-| Merge rules when an anonymous player logs in on a second device (4.3) | Phase 1–3 |
-| Day boundary: Japan time or UTC (5.3)                            | Phase 2   |
-| Whether the advanced tier may include Master (5.1)               | Phase 2   |
-| Tier filters for extreme puzzles (5.1)                           | Phase 2   |
-| Whether the timer pauses on hidden tabs (6.1)                    | Phase 3   |
-| How hint and check use shows on the leaderboard (6.3)            | Phase 4   |
-| Whether the beginner tier shows times (6.3)                      | Phase 4   |
-| Display names (6.3)                                              | Phase 4   |
-| When other players' replays become visible (6.3)                 | Phase 4   |
-| Domain name                                                      | Phase 5   |
+| Question                                                                       | Decide in                           |
+| ------------------------------------------------------------------------------ | ----------------------------------- |
+| Keep or discard Bluesky tokens (4.4)                                           | Phase 1                             |
+| Merge rules when an anonymous player logs in on a second device (4.3)          | Phase 1–3                           |
+| Day boundary: Japan time or UTC (5.3)                                          | Phase 2                             |
+| Whether the advanced tier may include Master (5.1)                             | Phase 2                             |
+| Tier filters for extreme puzzles (5.1)                                         | Phase 2                             |
+| Whether v1 ships a second genre (Proposed: no, section 2)                      | Phase 2                             |
+| Whether the timer pauses on hidden tabs (6.1)                                  | Phase 3                             |
+| How to stay under 500 MB per database as replay logs grow (6.2, section 11)    | Phase 3                             |
+| How hint and check use shows on the leaderboard (6.3)                          | Phase 4                             |
+| Whether Skyscrapers' beginner tier shows times (6.3)                           | Phase 4                             |
+| Display names (6.3)                                                            | Phase 4                             |
+| When other players' replays become visible (6.3)                               | Phase 4                             |
+| Site name and domain (one origin for all genres, section 3)                    | Phase 5, or before Phase 1 if ready |
+| Which other genres to add, and when (section 2)                                | Any time                            |
+| How several genres share a day: a daily set per genre, or one combined set     | When a second genre is chosen       |
+| Whether a streak spans genres (Proposed: yes, 6.4)                             | When a second genre is chosen       |
+| Whether a genre needs a generator and a logic solver to join the daily puzzles | When a second genre is chosen       |
+| Which `daily_puzzles` columns a later genre fills or adds (section 7)          | When a second genre is chosen       |
 
 ## 14. Alternatives considered
 
@@ -495,6 +578,7 @@ Work that runs alongside the phases: the upstream changes in section 10.
 - Static assets configuration: https://developers.cloudflare.com/workers/static-assets/binding/
 - Static assets billing: https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/
 - D1 pricing: https://developers.cloudflare.com/d1/platform/pricing/
+- D1 limits: https://developers.cloudflare.com/d1/platform/limits/
 - D1 indexes and rows read: https://developers.cloudflare.com/d1/best-practices/use-indexes/
 - KV pricing: https://developers.cloudflare.com/kv/platform/pricing/
 - atrium: https://github.com/atrium-rs/atrium

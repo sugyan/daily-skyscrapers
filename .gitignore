@@ -1,0 +1,17 @@
+# Rust
+/target/
+/crates/server/build/
+
+# Node and the frontend build
+node_modules/
+/web/dist/
+
+# Local state and secrets for Wrangler and Vite
+.wrangler/
+.dev.vars*
+.env*
+
+# Personal agent settings and Claude Code worktrees
+/.claude/settings.local.json
+/.claude/worktrees/
+/CLAUDE.local.md

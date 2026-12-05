@@ -1,0 +1,8 @@
+[package]
+name = "daily-gen"
+description = "Generates the daily puzzles ahead of time and emits SQL for D1"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
