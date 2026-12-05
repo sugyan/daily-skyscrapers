@@ -9,16 +9,22 @@ Claude Code stop reading this file. For personal instructions in
 
 ## Project
 
-A daily [Skyscrapers](https://www.nikoli.co.jp/en/puzzles/skyscrapers/) puzzle
-site where players compare times and watch each other's solves.
+A daily logic puzzle site where players compare times and watch each other's
+solves. [Skyscrapers](https://www.nikoli.co.jp/en/puzzles/skyscrapers/) is the
+first genre; other genres may be added later (docs/design.md, section 2).
+"Daily Skyscrapers" is a working title until the site has a name. When it
+gets one, keep the brand-neutral infrastructure names: the Worker, the D1
+database and the root npm package stay `daily-puzzles`, and the session
+cookie stays `session` (see "Origin and OAuth client id" below).
 
-- Three puzzles every day: beginner 4×4 (Easy–Medium), intermediate 5×5 (Hard),
-  advanced 6×6 (Expert). Everyone gets the same puzzle for a given date and tier.
-- Free play for 7×7 and 8×8.
+- Three Skyscrapers puzzles every day: beginner 4×4 (Easy–Medium), intermediate
+  5×5 (Hard), advanced 6×6 (Expert). Everyone gets the same puzzle for a given
+  date, genre and tier.
+- Free play for 7×7 and 8×8 Skyscrapers.
 - Players can see other people's times and replay how they solved a puzzle.
 - Anti-cheat is deliberately minimal. Getting more people to play every day
   matters more than a perfectly fair leaderboard.
-- The puzzle engine (generator, logic solver, React player) comes from
+- The Skyscrapers engine (generator, logic solver, React player) comes from
   [sugyan/skyscrapers](https://github.com/sugyan/skyscrapers).
 - Players log in with Bluesky through
   [atrium-oauth](https://github.com/atrium-rs/atrium). Using atrium here is
@@ -144,9 +150,14 @@ localhost.
 - **Secrets:** the OAuth private JWK, the session key and the Cloudflare API
   token live only in Wrangler secrets, GitHub secrets and `.dev.vars`. Never
   commit or print them.
-- **OAuth client id:** the `client_id` is the URL of
-  `/oauth/client-metadata.json` on the deployed origin. Changing the domain
-  changes the client id.
+- **Origin and OAuth client id:** until the custom domain arrives (Phase 5),
+  the site's origin is `https://daily-puzzles.<subdomain>.workers.dev`, set by
+  `name` in `wrangler.toml`. The `client_id` is the URL of
+  `/oauth/client-metadata.json` on that origin, built from the `PUBLIC_URL`
+  var, and the session cookie is host-only. Renaming the Worker or changing
+  the domain therefore means updating `PUBLIC_URL`, changes the client id and
+  drops every player's session. A renamed Worker is a new Worker, so its
+  secrets have to be set again.
 - **Bundle size:** with atrium, the Worker is about 1.7 MB uncompressed. Run
   `npx wrangler deploy --dry-run --outdir /tmp/ds-dry` when you add Rust
   dependencies, and mention notable growth in the PR.
@@ -177,8 +188,12 @@ localhost.
 - A phase is done only when its result works on the deployed site. The design
   doc's Phases section has the done criteria.
 - Write plain code for the current phase. Variant rules, play-data analysis and
-  other puzzle types are out of scope for v1, so don't add abstractions for
-  them.
+  genres other than Skyscrapers are out of scope for v1, so don't add
+  abstractions for them. The one exception is the genre itself: daily puzzles,
+  plays, the API and page URLs carry a plain `genre` value (`skyscrapers` in
+  v1), so a later genre needs no change to table keys or URLs. Don't build
+  plugin systems, genre traits or registries until a second genre is actually
+  being added.
 
 ## Conventions
 
@@ -187,6 +202,10 @@ localhost.
 - Store times as UTC epoch milliseconds (`INTEGER`). A puzzle date is a
   `YYYY-MM-DD` string in the site's day; only `daily-core` computes it.
 - IDs are random 128-bit values encoded as text.
+- A daily puzzle is identified by date, genre and tier. A genre id is the
+  genre's generic name as a lowercase slug (`skyscrapers`), never a product or
+  brand name. A tier id is a lowercase slug that is unique within its genre
+  (`beginner`). Both are permanent once stored or used in a URL.
 - The API speaks JSON with camelCase fields. Errors look like
   `{ "error": { "code": "...", "message": "..." } }`.
 

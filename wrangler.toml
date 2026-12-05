@@ -1,4 +1,8 @@
-name = "daily-skyscrapers"
+# The Worker's name, which also sets the hostname
+# daily-puzzles.<subdomain>.workers.dev: the site's origin until the custom
+# domain arrives (Phase 5). Keep it whatever the site is called: renaming it
+# creates a new Worker and changes the OAuth client id (AGENTS.md).
+name = "daily-puzzles"
 main = "crates/server/build/index.js"
 compatibility_date = "2026-11-27"
 
